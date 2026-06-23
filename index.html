@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Power Hunter Series</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Playfair+Display:wght@700;900&family=JetBrains+Mono:wght@400;600&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --bg: #ffffff;
+    --bg2: #f6f3fc;
+    --bg3: #eee6fb;
+    --line: rgba(124,58,237,0.18);
+    --purple: #7c3aed;
+    --purple2: #a855f7;
+    --purple-deep: #5b21b6;
+    --text: #1f1530;
+    --muted: #756e8a;
+    --locked: #d9d3ea;
+  }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Manrope', sans-serif;
+    overflow-x: hidden;
+    min-height: 100vh;
+    position: relative;
+  }
+  .mono { font-family: 'JetBrains Mono', monospace; }
+
+  /* ===== LOADER OVERLAY (used for every page entry / exit) ===== */
+  .loader-overlay {
+    position: fixed; inset: 0; z-index: 900; background: #ffffff;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 30px;
+    opacity: 0; pointer-events: none; transition: opacity .3s ease;
+  }
+  .loader-overlay.show { opacity: 1; pointer-events: all; }
+  .loader-mark { font-size: 12px; letter-spacing: 4px; color: var(--purple); text-transform: uppercase; }
+  .spinner {
+    width: 76px; height: 76px; border-radius: 50%;
+    border: 3px solid rgba(124,58,237,0.15); border-top-color: var(--purple);
+    animation: spin 1s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loader-bar-wrap { width: 280px; display: none; }
+  .loader-bar-label { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 8px; letter-spacing: 1px; }
+  .loader-bar-bg { height: 4px; background: var(--bg3); border-radius: 99px; overflow: hidden; }
+  .loader-bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--purple), var(--purple2)); border-radius: 99px; }
+
+  /* topbar / breadcrumbs */
+  .topbar {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 50;
+    display: none; align-items: center; gap: 14px;
+    padding: 18px 24px; background: linear-gradient(180deg, rgba(255,255,255,0.96), rgba(255,255,255,0));
+  }
+  .topbar.show { display: flex; }
+  .back-btn {
+    background: var(--bg2); border: 1px solid var(--line); color: var(--purple);
+    width: 36px; height: 36px; border-radius: 50%; font-size: 18px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; transition: all .15s;
+    flex-shrink: 0;
+  }
+  .back-btn:hover { background: var(--purple); border-color: var(--purple); color: #fff; }
+  .crumbs { display: flex; align-items: center; gap: 8px; font-family: 'JetBrains Mono', monospace; font-size: 12px; letter-spacing: 1px; flex-wrap: wrap; }
+  .crumb-btn { background: none; border: none; color: var(--muted); cursor: pointer; font-family: inherit; font-size: inherit; letter-spacing: inherit; padding: 4px 2px; }
+  .crumb-btn:hover { color: var(--purple-deep); }
+  .crumb-sep { color: var(--locked); }
+  .crumb-current { color: var(--purple); }
+
+  /* newspaper quicklink (visible on every screen except the newspaper itself) */
+  .np-quicklink {
+    position: fixed; top: 18px; right: 20px; z-index: 60;
+    background: var(--bg2); border: 1px solid var(--line); color: var(--purple);
+    font-size: 11px; letter-spacing: 1px; padding: 8px 14px; border-radius: 99px; cursor: pointer;
+    transition: all .15s; font-family: 'JetBrains Mono', monospace;
+  }
+  .np-quicklink:hover { background: var(--purple); color: #fff; }
+
+  /* screens */
+  .screen {
+    display: none; min-height: 100vh; position: relative; z-index: 2;
+    align-items: center; justify-content: center; flex-direction: column;
+    padding: 100px 24px 64px;
+  }
+  .screen.active { display: flex; }
+
+  /* SERIES / TITLE */
+  #screen-series { padding-top: 24px; }
+  .brand-tag {
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 3px;
+    color: var(--muted); text-transform: uppercase; margin-bottom: 36px;
+  }
+  .ambient-target {
+    position: absolute; top: 50%; left: 50%; width: 480px; height: 480px;
+    transform: translate(-50%,-52%); pointer-events: none; z-index: 0;
+  }
+  .ambient-target .ring { position: absolute; inset: 0; border: 1px solid rgba(124,58,237,0.18); border-radius: 50%; animation: pulse-ring 4.5s ease-in-out infinite; }
+  .ambient-target .ring2 { position: absolute; inset: 60px; border: 1px solid rgba(124,58,237,0.12); border-radius: 50%; }
+  .ambient-target .tick { position: absolute; background: rgba(124,58,237,0.4); }
+  .ambient-target .tick-top { top: -10px; left: 50%; width: 1px; height: 20px; transform: translateX(-50%); }
+  .ambient-target .tick-bottom { bottom: -10px; left: 50%; width: 1px; height: 20px; transform: translateX(-50%); }
+  .ambient-target .tick-left { left: -10px; top: 50%; height: 1px; width: 20px; transform: translateY(-50%); }
+  .ambient-target .tick-right { right: -10px; top: 50%; height: 1px; width: 20px; transform: translateY(-50%); }
+  @keyframes pulse-ring { 0%,100% { opacity: .5; transform: scale(1); } 50% { opacity: 1; transform: scale(1.04); } }
+
+  .hero {
+    position: relative; z-index: 2; background: none; border: none; color: var(--text);
+    cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 14px;
+    padding: 24px; transition: transform .25s ease;
+  }
+  .hero:hover { transform: scale(1.02); }
+  .hero-eyebrow {
+    font-family: 'JetBrains Mono', monospace; font-size: 13px; letter-spacing: 4px;
+    color: var(--purple-deep); text-transform: uppercase;
+  }
+  .hero-title {
+    font-family: 'Bebas Neue', sans-serif; font-size: clamp(3.4rem, 14vw, 8rem);
+    line-height: 0.95; letter-spacing: 2px; color: var(--text);
+  }
+  .hero-tagline { color: var(--muted); font-size: 15px; max-width: 380px; text-align: center; line-height: 1.6; }
+  .hero-cta {
+    margin-top: 10px; font-family: 'JetBrains Mono', monospace; font-size: 12px; letter-spacing: 2px;
+    color: var(--purple); border: 1px solid rgba(124,58,237,0.4); padding: 10px 22px; border-radius: 99px;
+    background: var(--bg2); transition: all .2s;
+  }
+  .hero:hover .hero-cta { background: var(--purple); color: #fff; border-color: var(--purple); }
+
+  /* shared screen body */
+  .screen-body { max-width: 760px; width: 100%; text-align: center; display: flex; flex-direction: column; align-items: center; }
+  .eyebrow { font-family: 'JetBrains Mono', monospace; font-size: 12px; letter-spacing: 3px; color: var(--purple-deep); text-transform: uppercase; margin-bottom: 10px; }
+  .screen-title { font-family: 'Bebas Neue', sans-serif; font-size: clamp(2.4rem, 8vw, 4.2rem); letter-spacing: 1px; margin-bottom: 14px; }
+  .screen-desc { color: var(--muted); font-size: 14px; max-width: 460px; margin-bottom: 36px; line-height: 1.6; }
+
+  /* CHAPTERS GRID */
+  .chapter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; width: 100%; margin-top: 12px; }
+  .chapter-card {
+    background: var(--bg2); border: 1px solid var(--line); border-radius: 16px; padding: 28px 20px;
+    cursor: pointer; color: var(--text); font-family: inherit; text-align: left; transition: all .2s;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .chapter-card:not(.locked):hover { border-color: var(--purple); transform: translateY(-3px); box-shadow: 0 8px 24px rgba(124,58,237,0.12); }
+  .chapter-card.locked { cursor: default; opacity: 0.6; border-style: dashed; background: var(--bg); }
+  .chapter-num { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--muted); letter-spacing: 2px; }
+  .chapter-name { font-family: 'Bebas Neue', sans-serif; font-size: 1.5rem; letter-spacing: 0.5px; line-height: 1.2; }
+  .chapter-status { font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 1px; padding: 4px 10px; border-radius: 99px; align-self: flex-start; }
+  .status-live { background: rgba(124,58,237,0.12); color: var(--purple-deep); border: 1px solid rgba(124,58,237,0.3); }
+  .status-locked { background: var(--bg2); color: var(--muted); border: 1px solid var(--line); }
+
+  /* CHAPTER 1 -> platform choice */
+  .platform-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; width: 100%; }
+  .platform-card {
+    background: var(--bg2); border: 1px solid var(--line); border-radius: 16px; padding: 32px 22px;
+    cursor: pointer; color: var(--text); font-family: inherit; transition: all .2s;
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+  }
+  .platform-card:hover { border-color: var(--purple); transform: translateY(-3px); box-shadow: 0 8px 24px rgba(124,58,237,0.12); }
+  .platform-icon { font-size: 1.8rem; margin-bottom: 6px; }
+  .platform-name { font-family: 'Bebas Neue', sans-serif; font-size: 1.3rem; letter-spacing: 1px; }
+  .platform-sub { font-size: 12px; color: var(--muted); text-align: center; }
+
+  /* ROBLOX / DOWNLOAD detail */
+  .play-link {
+    display: inline-block; background: var(--purple); color: #fff; font-weight: 700; text-decoration: none;
+    padding: 14px 32px; border-radius: 12px; font-size: 15px; letter-spacing: 0.5px; transition: all .2s; margin-bottom: 14px;
+  }
+  .play-link:hover { background: var(--purple-deep); transform: translateY(-2px); }
+  .link-display {
+    font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--muted);
+    background: var(--bg2); border: 1px solid var(--line); padding: 10px 16px; border-radius: 8px;
+    margin-bottom: 36px; word-break: break-all; max-width: 480px;
+  }
+  .avail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; width: 100%; max-width: 560px; }
+  .avail-item {
+    background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; padding: 18px 12px;
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+  }
+  .avail-icon { font-size: 1.4rem; }
+  .avail-label { font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 1px; color: var(--text); text-transform: uppercase; }
+  .avail-status { font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 1px; color: var(--muted); background: var(--bg); border: 1px solid var(--line); padding: 3px 9px; border-radius: 99px; }
+
+  /* NEWSPAPER PAGE */
+  .newspaper-body { max-width: 700px; text-align: left; }
+  .np-masthead { text-align: center; margin-bottom: 6px; width: 100%; }
+  .np-kicker { font-size: 11px; letter-spacing: 3px; color: var(--purple); }
+  .np-title { font-family: 'Playfair Display', serif; font-weight: 900; font-size: clamp(1.8rem, 6vw, 3rem); letter-spacing: 0.5px; color: var(--text); line-height: 1.1; margin-top: 10px; }
+  .np-meta { font-size: 11px; letter-spacing: 1px; color: var(--muted); margin-top: 12px; display: flex; gap: 8px; justify-content: center; align-items: center; }
+  .np-dot { color: var(--locked); }
+  .np-rule { width: 100%; height: 3px; background: var(--text); margin: 20px 0 30px; position: relative; }
+  .np-rule::after { content: ''; position: absolute; left: 0; right: 0; top: 7px; height: 1px; background: var(--text); }
+  .np-articles { display: flex; flex-direction: column; gap: 30px; width: 100%; }
+  .np-article h2 { font-family: 'Playfair Display', serif; font-size: 1.7rem; margin-bottom: 8px; line-height: 1.25; }
+  .np-article h3 { font-family: 'Playfair Display', serif; font-size: 1.2rem; margin-bottom: 8px; }
+  .np-byline { font-size: 11px; letter-spacing: 1px; color: var(--muted); text-transform: uppercase; margin-bottom: 10px; }
+  .np-article p:not(.np-byline) { font-size: 14.5px; line-height: 1.75; color: var(--text); }
+
+  footer {
+    position: fixed; bottom: 14px; left: 0; right: 0; text-align: center; z-index: 5;
+    font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 2px; color: rgba(117,110,138,0.6);
+    pointer-events: none; text-transform: uppercase;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ring, .hero, .spinner { animation: none !important; transition: none !important; }
+  }
+  @media (max-width: 600px) {
+    .topbar { padding: 14px 16px; }
+    .screen { padding: 84px 16px 56px; }
+    .np-quicklink { font-size: 10px; padding: 7px 10px; top: 14px; right: 14px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ===== LOADER OVERLAY: shown for every page enter/exit ===== -->
+<div class="loader-overlay show" id="loaderOverlay">
+  <div class="loader-mark mono" id="loaderMark">ENTERING</div>
+  <div class="spinner" id="spinner"></div>
+  <div class="loader-bar-wrap" id="barWrap">
+    <div class="loader-bar-label mono">
+      <span id="loaderStatus">INITIALIZING</span><span id="loaderPct">0%</span>
+    </div>
+    <div class="loader-bar-bg"><div class="loader-bar-fill" id="loaderFill"></div></div>
+  </div>
+</div>
+
+<button class="np-quicklink mono" id="newspaperLink">📰 WEEKLY NEWSPAPER</button>
+
+<div class="topbar" id="topbar">
+  <button class="back-btn" id="backBtn" aria-label="Go back">‹</button>
+  <div class="crumbs" id="crumbs"></div>
+</div>
+
+<!-- SERIES -->
+<div class="screen active" data-screen="series" id="screen-series">
+  <div class="ambient-target">
+    <div class="ring"></div><div class="ring2"></div>
+    <div class="tick tick-top"></div><div class="tick tick-bottom"></div>
+    <div class="tick tick-left"></div><div class="tick tick-right"></div>
+  </div>
+  <div class="brand-tag">Raking Productions Presents</div>
+  <button class="hero" id="heroBtn" aria-label="Enter the Power Hunter series">
+    <span class="hero-eyebrow">The Series</span>
+    <h1 class="hero-title">POWER<br>HUNTER</h1>
+    <span class="hero-tagline">Hunt the power. Live the story.</span>
+    <span class="hero-cta">TAP TO ENTER ›</span>
+  </button>
+</div>
+
+<!-- CHAPTERS -->
+<div class="screen" data-screen="chapters" id="screen-chapters">
+  <div class="screen-body">
+    <span class="eyebrow">Power Hunter</span>
+    <h2 class="screen-title">CHAPTERS</h2>
+    <div class="chapter-grid">
+      <button class="chapter-card" id="chapter1Btn">
+        <span class="chapter-num">01</span>
+        <span class="chapter-name">Power Hunter<br>Chapter 1</span>
+        <span class="chapter-status status-live">IN PROGRESS</span>
+      </button>
+      <div class="chapter-card locked">
+        <span class="chapter-num">02</span>
+        <span class="chapter-name">More Chapters</span>
+        <span class="chapter-status status-locked">COMING SOON</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- CHAPTER 1 -->
+<div class="screen" data-screen="chapter1" id="screen-chapter1">
+  <div class="screen-body">
+    <span class="eyebrow">Chapter 1</span>
+    <h2 class="screen-title">AT THE START</h2>
+    <p class="screen-desc">Choose how you want to play.</p>
+    <div class="platform-grid">
+      <button class="platform-card" id="robloxBtn">
+        <span class="platform-icon">🎮</span>
+        <span class="platform-name">ROBLOX</span>
+        <span class="platform-sub">Play now in the Roblox app</span>
+      </button>
+      <button class="platform-card" id="downloadBtn">
+        <span class="platform-icon">⬇</span>
+        <span class="platform-name">DOWNLOADABLE FILE</span>
+        <span class="platform-sub">Standalone build</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ROBLOX -->
+<div class="screen" data-screen="roblox" id="screen-roblox">
+  <div class="screen-body">
+    <span class="eyebrow">Chapter 1 · At The Start</span>
+    <h2 class="screen-title">PLAY ON ROBLOX</h2>
+    <a class="play-link" href="https://www.roblox.com/games/119246489492654/POWER-HUNTER" target="_blank" rel="noopener">PLAY NOW ON ROBLOX →</a>
+    <div class="link-display">https://www.roblox.com/games/119246489492654/POWER-HUNTER</div>
+    <div class="avail-grid">
+      <div class="avail-item"><span class="avail-icon">🖥️</span><span class="avail-label">PC</span><span class="avail-status">COMING SOON</span></div>
+      <div class="avail-item"><span class="avail-icon">📱</span><span class="avail-label">Mobile</span><span class="avail-status">COMING SOON</span></div>
+      <div class="avail-item"><span class="avail-icon">🕹️</span><span class="avail-label">Console</span><span class="avail-status">COMING SOON</span></div>
+      <div class="avail-item"><span class="avail-icon">🥽</span><span class="avail-label">VR</span><span class="avail-status">COMING SOON</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- DOWNLOAD -->
+<div class="screen" data-screen="download" id="screen-download">
+  <div class="screen-body">
+    <span class="eyebrow">Chapter 1 · At The Start</span>
+    <h2 class="screen-title">DOWNLOAD</h2>
+    <p class="screen-desc">A standalone download isn't ready yet. Play on Roblox in the meantime.</p>
+    <div class="avail-grid">
+      <div class="avail-item"><span class="avail-icon">🖥️</span><span class="avail-label">PC</span><span class="avail-status">COMING SOON</span></div>
+      <div class="avail-item"><span class="avail-icon">📱</span><span class="avail-label">Mobile</span><span class="avail-status">COMING SOON</span></div>
+      <div class="avail-item"><span class="avail-icon">🕹️</span><span class="avail-label">Console</span><span class="avail-status">COMING SOON</span></div>
+      <div class="avail-item"><span class="avail-icon">🥽</span><span class="avail-label">VR</span><span class="avail-status">COMING SOON</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- WEEKLY NEWSPAPER -->
+<div class="screen" data-screen="newspaper" id="screen-newspaper">
+  <div class="screen-body newspaper-body">
+    <div class="np-masthead">
+      <div class="np-kicker mono">WEEKLY DEVLOG</div>
+      <h1 class="np-title">THE POWER HUNTER HERALD</h1>
+      <div class="np-meta mono">
+        <!-- ✏️ EDIT EACH WEEK: change the issue number and date -->
+        <span>ISSUE №01</span><span class="np-dot">•</span><span>JUNE 23, 2026</span>
+      </div>
+    </div>
+    <div class="np-rule"></div>
+
+    <!-- ============================================================ -->
+    <!-- ✏️ EDIT THIS SECTION EVERY WEEK FOR THE NEW ISSUE              -->
+    <!-- Each story is one <article class="np-article"> block.         -->
+    <!-- Copy/paste an article block below to add more stories.        -->
+    <!-- The first/biggest story can use class="np-article np-lead".   -->
+    <!-- ============================================================ -->
+    <div class="np-articles">
+
+      <article class="np-article np-lead">
+        <h2>CHAPTER 1 DEVELOPMENT BEGINS</h2>
+        <p class="np-byline mono">By RAKING07JANUARY</p>
+        <p>Work on Chapter 1: At The Start is officially underway. This week the team focused on early
+        groundwork — more details coming as the story takes shape. Stay tuned for next week's issue.</p>
+      </article>
+
+      <article class="np-article">
+        <h3>Progress Guide</h3>
+ <p class="np-byline mono">By Creation God</p>
+        <p>Author is working on the Power Hunter world. Come back next week for author updates i am also curious.</p>
+      </article>
+
+      <article class="np-article">
+        <h3>angry boy</h3>
+ <p class="np-byline mono">By Stone Master</p>
+        <p>Why are you everywhere creation god ? Let this be a newspaper bro and shut up creation god.</p>
+      </article>
+
+    </div>
+    <!-- ============== END EDIT SECTION ============== -->
+
+  </div>
+</div>
+
+<footer>© 2026 Raking Productions</footer>
+
+<script>
+  /* ===== LOADING TIMES (milliseconds) — change these numbers if you want shorter/longer loaders ===== */
+const ENTER_SPIN_MS = 800;
+const ENTER_BAR_MS  = 1200;
+const EXIT_SPIN_MS  = 500;
+const EXIT_BAR_MS   = 800;
+  const STATUSES = ['INITIALIZING', 'TRACKING SIGNAL', 'LOADING ASSETS', 'SYNCING DATA', 'CALIBRATING', 'FINALIZING'];
+
+  const PARENT = { series: null, chapters: 'series', chapter1: 'chapters', roblox: 'chapter1', download: 'chapter1', newspaper: 'series' };
+  const LABEL = { series: 'SERIES', chapters: 'CHAPTERS', chapter1: 'CHAPTER 1', roblox: 'ROBLOX', download: 'DOWNLOAD', newspaper: 'NEWSPAPER' };
+  let current = 'series';
+
+  function trailFor(screen) {
+    const trail = [];
+    let s = screen;
+    while (s) { trail.unshift(s); s = PARENT[s]; }
+    return trail;
+  }
+
+  function renderTopbar(screen) {
+    const topbar = document.getElementById('topbar');
+    const crumbs = document.getElementById('crumbs');
+    if (screen === 'series') { topbar.classList.remove('show'); return; }
+    topbar.classList.add('show');
+    const trail = trailFor(screen);
+    crumbs.innerHTML = trail.map((s, i) => {
+      const isLast = i === trail.length - 1;
+      if (isLast) return '<span class="crumb-current">' + LABEL[s] + '</span>';
+      return '<button class="crumb-btn" data-target="' + s + '">' + LABEL[s] + '</button><span class="crumb-sep">/</span>';
+    }).join('');
+    crumbs.querySelectorAll('.crumb-btn').forEach(btn => {
+      btn.addEventListener('click', () => go(btn.dataset.target));
+    });
+  }
+
+  function updateQuicklink(screen) {
+    document.getElementById('newspaperLink').style.display = (screen === 'newspaper') ? 'none' : 'flex';
+  }
+
+  /* Runs the circular-spinner -> progress-bar loader sequence, then calls onDone() */
+  function runLoader(label, spinMs, barMs, onDone) {
+    const overlay = document.getElementById('loaderOverlay');
+    const mark = document.getElementById('loaderMark');
+    const spinner = document.getElementById('spinner');
+    const barWrap = document.getElementById('barWrap');
+    const fill = document.getElementById('loaderFill');
+    const statusEl = document.getElementById('loaderStatus');
+    const pctEl = document.getElementById('loaderPct');
+
+    mark.textContent = label;
+    overlay.classList.add('show');
+    spinner.style.display = 'block';
+    barWrap.style.display = 'none';
+    fill.style.width = '0%';
+    pctEl.textContent = '0%';
+    statusEl.textContent = STATUSES[0];
+
+    const start = Date.now();
+    function tick() {
+      const el = Date.now() - start;
+      if (el < spinMs) {
+        setTimeout(tick, 120);
+      } else if (el < spinMs + barMs) {
+        spinner.style.display = 'none';
+        barWrap.style.display = 'block';
+        const pct = Math.min(100, Math.round(((el - spinMs) / barMs) * 100));
+        fill.style.width = pct + '%';
+        pctEl.textContent = pct + '%';
+        statusEl.textContent = STATUSES[Math.min(STATUSES.length - 1, Math.floor(pct / (100 / STATUSES.length)))];
+        setTimeout(tick, 150);
+      } else {
+        fill.style.width = '100%';
+        pctEl.textContent = '100%';
+        overlay.classList.remove('show');
+        setTimeout(onDone, 320);
+      }
+    }
+    tick();
+  }
+
+  function go(target) {
+    if (target === current) return;
+    runLoader('LEAVING ' + LABEL[current], EXIT_SPIN_MS, EXIT_BAR_MS, () => {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById('screen-' + target).classList.add('active');
+      current = target;
+      renderTopbar(target);
+      updateQuicklink(target);
+      window.scrollTo(0, 0);
+      runLoader('ENTERING ' + LABEL[target], ENTER_SPIN_MS, ENTER_BAR_MS, () => {});
+    });
+  }
+
+  document.getElementById('backBtn').addEventListener('click', () => go(PARENT[current] || 'series'));
+  document.getElementById('heroBtn').addEventListener('click', () => go('chapters'));
+  document.getElementById('chapter1Btn').addEventListener('click', () => go('chapter1'));
+  document.getElementById('robloxBtn').addEventListener('click', () => go('roblox'));
+  document.getElementById('downloadBtn').addEventListener('click', () => go('download'));
+  document.getElementById('newspaperLink').addEventListener('click', () => go('newspaper'));
+
+  /* Initial page load also plays the ENTERING loader, over the Series screen */
+  runLoader('ENTERING ' + LABEL['series'], ENTER_SPIN_MS, ENTER_BAR_MS, () => {});
+</script>
+</body>
+</html>
